@@ -5,4 +5,13 @@
 # cd /root/picoclaw && ./picoclaw-launcher -public > /root/picoclaw/picoclaw.log 2>&1 &
 # SimAdmin 这个是管理sim手机卡的程序，开源地址：https://github.com/3899/SimAdmin
 # cd /root/simadmin && ./simadmin > /root/simadmin/simadmin.log 2>&1 &
+# UZ801: synchronize the radio LED after the standard LED service.
+if grep -aq 'yiming,uz801-v3' /proc/device-tree/compatible && [ -w /sys/class/leds/blue:wan/trigger ] && [ "$(uci -q get system.led_blue.trigger)" = "phy0radio" ] && [ "$(uci -q get system.@system[-1].leds_off)" != "1" ]; then
+    echo phy0radio > /sys/class/leds/blue:wan/trigger
+    if [ "$(wifi status | jsonfilter -e '@.radio0.up')" = "true" ]; then
+        echo 1 > /sys/class/leds/blue:wan/brightness
+    else
+        echo 0 > /sys/class/leds/blue:wan/brightness
+    fi
+fi
 exit 0
