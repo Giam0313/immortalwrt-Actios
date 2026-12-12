@@ -1,0 +1,30 @@
+#!/bin/sh
+# Only the UZ801 device-tree profile (tested on physical V2.1).
+grep -aq 'yiming,uz801-v3' /proc/device-tree/compatible || exit 0
+if [ -f /etc/init.d/qmi-modem-410-init ]; then
+    /etc/init.d/qmi-modem-410-init disable || exit 1
+fi
+# Replace only the three relevant LED rules.
+for idx in $(uci show system | sed -n 's/^system\.@led\[\([0-9]*\)\]=led$/\1/p' | sort -rn); do
+    case "$(uci -q get "system.@led[$idx].sysfs")" in
+        red:power|green:wlan|blue:wan) uci delete "system.@led[$idx]" ;;
+    esac
+done
+uci batch <<'UCI'
+set system.led_red=led
+set system.led_red.name='System-Red'
+set system.led_red.sysfs='red:power'
+set system.led_red.trigger='none'
+set system.led_red.default='0'
+set system.led_green=led
+set system.led_green.name='System-Green'
+set system.led_green.sysfs='green:wlan'
+set system.led_green.trigger='default-on'
+set system.led_green.default='1'
+set system.led_blue=led
+set system.led_blue.name='WiFi-Blue'
+set system.led_blue.sysfs='blue:wan'
+set system.led_blue.trigger='phy0radio'
+set system.led_blue.default='1'
+commit system
+UCI
