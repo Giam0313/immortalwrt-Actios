@@ -43,6 +43,11 @@ on:
         required: false
         default: ''
         type: string
+      private_b03:
+        description: 'UZ801: use private B03 archive (private repository only)'
+        type: boolean
+        required: false
+        default: false
       extra_packages:
         description: ' ↓ 输入额外包名（逗号或空格分隔，留空则不添加任何额外包）↓ '
         required: false
@@ -70,6 +75,16 @@ jobs:
     steps:
     - name: 🚀 编译 (Build)
       uses: actions/checkout@main
+
+    - name: Validate private B03 build
+      if: ${{ inputs.private_b03 }}
+      env:
+        REPO_PRIVATE: ${{ github.event.repository.private }}
+        PROFILE: ${{ inputs.profile }}
+        SSH_DEBUG: ${{ inputs.ssh }}
+      run: |
+        test "$REPO_PRIVATE" = true && test "$PROFILE" = uz801 && test "$SSH_DEBUG" != true || { echo "::error::B03 requires a private repository, UZ801, and no SSH debug"; exit 1; }
+        echo "UPLOAD_RELEASE=false" >> "$GITHUB_ENV"
 
     - name: Show hardware info
       run: |
@@ -246,6 +261,19 @@ jobs:
       run: |
         cd openwrt
         bash "$GITHUB_WORKSPACE/custom/uz801/prepare.sh"
+
+    - name: Import private B03 firmware
+      if: ${{ inputs.private_b03 }}
+      env:
+        B03_ARCHIVE_URL: ${{ secrets.UZ801_B03_ARCHIVE_URL }}
+      run: |
+        test -n "$B03_ARCHIVE_URL" || { echo "::error::Missing private archive secret"; exit 1; }
+        command -v 7z >/dev/null || sudo apt-get install -y p7zip-full
+        archive=$(mktemp --suffix=.7z)
+        trap 'rm -f "$archive"' EXIT
+        curl --fail --silent --show-error --location --retry 3 "$B03_ARCHIVE_URL" -o "$archive"
+        cd openwrt
+        bash "$GITHUB_WORKSPACE/custom/uz801/import-b03.sh" "$archive"
 
     - name: Config defconfig
       id: config
