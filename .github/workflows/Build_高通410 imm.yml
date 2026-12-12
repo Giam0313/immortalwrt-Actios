@@ -178,7 +178,6 @@ jobs:
 
     - name: Load custom configuration
       run: |
-        [ -e files ] && mv files openwrt/files
         [ -e $CONFIG_FILE ] && mv $CONFIG_FILE openwrt/.config
         chmod +x $DIY_P2_SH
         cd openwrt
@@ -242,11 +241,22 @@ jobs:
       if: ${{ inputs.ssh || contains(github.event.action, 'ssh') }}
       
       
+    - name: Prepare UZ801 custom packages
+      if: ${{ inputs.profile == 'uz801' }}
+      run: |
+        cd openwrt
+        bash "$GITHUB_WORKSPACE/custom/uz801/prepare.sh"
+
     - name: Config defconfig
       id: config
       run: |
        cd openwrt
        make defconfig
+       if [ "${{ inputs.profile }}" = uz801 ]; then
+         for pkg in luci-app-ttyd ttyd luci-app-sms-manager luci-i18n-sms-manager-zh-cn; do
+           grep -qx "CONFIG_PACKAGE_${pkg}=y" .config || { echo "::error::Missing package $pkg"; exit 1; }
+         done
+       fi
        
     - name: Download package
       id: package
